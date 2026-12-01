@@ -306,19 +306,20 @@ if (bigmap && window.L) Promise.all([getJSON("tagungsorte.json"), getJSON("place
   tag = tag || []; reg = reg || [];
   const map = L.map(bigmap).setView([46.8, 8.2], 8);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 17, attribution: "© OpenStreetMap"}).addTo(map);
+  map.createPane("reg").style.zIndex = 410; map.createPane("tag").style.zIndex = 420;  // meeting places on top
   const lt = L.featureGroup().addTo(map), lr = L.featureGroup();
   let st = null;
   // meeting places: the area shows the Abschiede in the chosen years (from the counts per decade)
   const inYears = dec => !st || !st.active ? Object.values(dec).reduce((a, b) => a + b, 0)
     : Object.entries(dec).reduce((a, [d, n]) => a + (+d + 9 >= st.lo && +d <= st.hi ? n : 0), 0);
   const tm = tag.map(([name, lat, lon, n, span, conf, spell, link, dec]) => {
-    const m = L.circleMarker([lat, lon], {color: "#8a2f36", weight: 1, fillColor: "#dc878c", fillOpacity: conf === "möglich" ? .35 : .7});
+    const m = L.circleMarker([lat, lon], {pane: "tag", color: "#8a2f36", weight: 1, fillColor: "#dc878c", fillOpacity: conf === "möglich" ? .35 : .7});
     m.bindPopup(() => `<b>${link ? `<a href="../${link}">${esc(name)}</a>` : esc(name)}</b><br>${inYears(dec)} Abschiede` +
       (span.length ? ` (${span[0]}–${span[1]})` : "") +
       (spell.length > 1 || spell[0] !== name ? `<br><span class="meta">${esc(spell.slice(0, 6).join(", "))}</span>` : ""));
     return [m, dec];
   });
-  const rm = reg.map(([id, lab, lat, lon, n, vols, conf, span, link]) => [L.circleMarker([lat, lon], {
+  const rm = reg.map(([id, lab, lat, lon, n, vols, conf, span, link]) => [L.circleMarker([lat, lon], {pane: "reg",
       radius: Math.min(22, 3 + Math.sqrt(n) * 1.2), color: "#175b5b", weight: 1, fillColor: "#64c8c8",
       fillOpacity: conf === "möglich" ? .25 : .6})
     .bindPopup(`<b><a href="../${link}">${esc(lab)}</a></b><br>${n} Stücke${span.length ? ` (${span[0]}–${span[1]})` : ""}<br>${esc(vols.map(volLabel).join(", "))}`), span]);
@@ -327,12 +328,10 @@ if (bigmap && window.L) Promise.all([getJSON("tagungsorte.json"), getJSON("place
     rm.forEach(([m, span]) => (inRange(st, span[0], span[1]) ? m.addTo(lr) : lr.removeLayer(m)));
   };
   draw();
-  const q = (arr, f) => arr.slice().sort((x, y) => x - y)[Math.floor((arr.length - 1) * f)];
-  if (tag.length) map.fitBounds([[q(tag.map(p => p[1]), .03), q(tag.map(p => p[2]), .03)],
-                                 [q(tag.map(p => p[1]), .97), q(tag.map(p => p[2]), .97)]], {padding: [20, 20]});
+  map.fitBounds([[45.85, 5.95], [47.8, 10.5]]);  // the Confederation and its subject lands
   const ys = tag.flatMap(p => p[4]).concat(reg.flatMap(p => p[7]));
   if (ys.length) st = dateSlider($("#myears"), Math.min(...ys), Math.max(...ys), () => draw());
-  const tog = (id, layer) => { const c = $(id); if (c) c.addEventListener("change", () => c.checked ? layer.addTo(map) : map.removeLayer(layer)); };
+  const tog = (id, layer) => { const c = $(id); if (c) c.addEventListener("change", () => (c.checked ? layer.addTo(map) : map.removeLayer(layer))); };
   tog("#mt-tag", lt); tog("#mt-reg", lr);
   if ($("#mt-reg") && $("#mt-reg").checked) lr.addTo(map);
 });
